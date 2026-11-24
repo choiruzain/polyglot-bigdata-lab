@@ -17,3 +17,7 @@ config/trino/catalog/
 .Rhistory
 notebooks/playground/*
 !notebooks/playground/README.md
+# Python virtual environment
+.venv/
+__pycache__/
+.pytest_cache/
