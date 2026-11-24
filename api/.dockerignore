@@ -1,0 +1,8 @@
+# Keep the build context small: only requirements.txt and app/ are needed
+tests/
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+Dockerfile
+.dockerignore

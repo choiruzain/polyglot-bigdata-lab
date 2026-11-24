@@ -245,6 +245,46 @@ Everything at once uses about 6 GB idle, and a Spark session adds about 1.25 GB.
 
 A small online shop, generated with a fixed random seed so everyone gets identical data: 1,000 customers, 100 products, 20,000 orders and 59,858 order lines. The question every engine answers: *what is the revenue from delivered orders?* The answer is **19252162.85**, and the loaders print it so you can check.
 
+## REST API
+
+A small [FastAPI](https://fastapi.tiangolo.com/) service in `api/` answers questions about the shop data in PostgreSQL over HTTP. It reads its connection settings from `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER` and `POSTGRES_PASSWORD`. If a setting isn't given, it uses the lab's value: `localhost`, `5432`, `shop`, `student`. The password always comes from `.env`.
+
+| Method | Path | Returns |
+|---|---|---|
+| GET | `/health` | `{"status": "ok"}` |
+| GET | `/revenue/total` | Total revenue from delivered orders (19252162.85) |
+| GET | `/revenue/by-category` | Delivered revenue per category, highest first |
+| GET | `/revenue/monthly?year=2024` | Delivered revenue per month for one year (422 if the year is missing or outside 2000–2100) |
+| GET | `/customers/{id}` | One customer's id, name, city and signup date (404 if there is no such customer) |
+
+Interactive docs are at http://localhost:8000/docs while the API runs.
+
+**Run it locally** (Python 3.12, with the `postgres` service up and loaded):
+
+```bash
+python3.12 -m venv .venv
+.venv/bin/pip install -r api/requirements.txt
+set -a && . ./.env && set +a        # loads POSTGRES_PORT and POSTGRES_PASSWORD into the shell
+cd api && ../.venv/bin/uvicorn app.main:app --port 8000
+```
+
+**Run it in Docker:** the `api` service is in the `sql` profile.
+
+```bash
+docker compose up -d --build api      # also starts postgres and waits until it is healthy
+curl localhost:8000/revenue/total
+docker compose stop api postgres
+```
+
+**Run the tests:** they need the loaded `postgres` service.
+
+```bash
+set -a && . ./.env && set +a
+cd api && ../.venv/bin/python -m pytest -v
+```
+
+GitHub Actions runs the same tests on every push and pull request (`.github/workflows/api-tests.yml`). It uses a throwaway PostgreSQL loaded with the same seeded data.
+
 ## If something goes wrong
 
 - **The browser says "refused to connect":** nothing is running. Run `sh scripts/platform.sh up` and open the address it prints. If port 8888 was busy, the start moves JupyterLab to the next free port and the address shows the new one.
