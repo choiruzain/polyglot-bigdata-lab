@@ -183,6 +183,8 @@ services:
       POSTGRES_DB: shop
       POSTGRES_USER: student
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run scripts/init-env.sh first}
+      MONGO_HOST: mongo # only used by /orders; start the mongo service for it
+      MONGO_STUDENT_PASSWORD: ${MONGO_STUDENT_PASSWORD:-}
     depends_on:
       postgres:
         condition: service_healthy

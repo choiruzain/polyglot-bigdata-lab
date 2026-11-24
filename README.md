@@ -256,6 +256,7 @@ A small [FastAPI](https://fastapi.tiangolo.com/) service in `api/` answers quest
 | GET | `/revenue/by-category` | Delivered revenue per category, highest first |
 | GET | `/revenue/monthly?year=2024` | Delivered revenue per month for one year (422 if the year is missing or outside 2000–2100) |
 | GET | `/customers/{id}` | One customer's id, name, city and signup date (404 if there is no such customer) |
+| GET | `/orders/{id}` | One order **from MongoDB**, with its items embedded (404 if there is no such order). Needs the `mongo` service up and loaded (`sh scripts/platform.sh load-mongo`) |
 
 Interactive docs are at http://localhost:8000/docs while the API runs.
 
@@ -283,7 +284,9 @@ set -a && . ./.env && set +a
 cd api && ../.venv/bin/python -m pytest -v
 ```
 
-GitHub Actions runs the same tests on every push and pull request (`.github/workflows/api-tests.yml`). It uses a throwaway PostgreSQL loaded with the same seeded data.
+The two `/orders` tests are marked `mongo`. To run without MongoDB, use `pytest -m "not mongo"`.
+
+GitHub Actions runs the Postgres tests (`-m "not mongo"`) on every push and pull request (`.github/workflows/api-tests.yml`). It uses a throwaway PostgreSQL loaded with the same seeded data.
 
 ## If something goes wrong
 

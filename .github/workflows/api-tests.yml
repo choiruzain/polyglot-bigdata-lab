@@ -61,4 +61,4 @@ jobs:
 
       - name: Run the tests
         working-directory: api
-        run: python -m pytest -v
+        run: python -m pytest -v -m "not mongo" # this job has Postgres only, no MongoDB

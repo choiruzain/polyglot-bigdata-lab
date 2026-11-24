@@ -1,9 +1,10 @@
-"""A tiny REST API over the lab's PostgreSQL online-shop database."""
+"""A tiny REST API over the lab's online-shop data in PostgreSQL (and one MongoDB endpoint)."""
 import os
 
 import psycopg
 from fastapi import FastAPI, HTTPException, Query
 from psycopg.rows import dict_row
+from pymongo import MongoClient
 
 # Connection settings come from environment variables.
 # The defaults match docker-compose.yml (service "postgres", database "shop", user "student").
@@ -15,6 +16,18 @@ DB_SETTINGS = {
     "user": os.getenv("POSTGRES_USER", "student"),
     "password": os.getenv("POSTGRES_PASSWORD", ""),
 }
+
+# MongoDB holds the same shop data as documents: each order embeds its items.
+# Defaults match docker-compose.yml (service "mongo", user "student" in database "shop").
+# The password is MONGO_STUDENT_PASSWORD from .env.
+mongo = MongoClient(
+    host=os.getenv("MONGO_HOST", "localhost"),
+    port=int(os.getenv("MONGO_PORT", "27017")),
+    username=os.getenv("MONGO_USER", "student"),
+    password=os.getenv("MONGO_STUDENT_PASSWORD", ""),
+    authSource="shop",
+    serverSelectionTimeoutMS=3000,  # fail fast if Mongo isn't running
+)
 
 # The joins every revenue question shares: order lines priced by product, delivered orders only.
 DELIVERED_LINES = """
@@ -86,3 +99,14 @@ def get_customer(customer_id: int):
     if not rows:
         raise HTTPException(status_code=404, detail="Customer not found")
     return rows[0]  # FastAPI turns the date into an ISO string, e.g. "2024-09-07"
+
+
+@app.get("/orders/{order_id}")
+def get_order(order_id: int):
+    """One order from MongoDB, with its items embedded in the same document (no joins needed)."""
+    # find_one takes a filter document; Mongo's primary key field is "_id"
+    order = mongo["shop"]["orders"].find_one({"_id": order_id})
+    if order is None:
+        raise HTTPException(status_code=404, detail="Order not found")
+    order["id"] = order.pop("_id")  # rename to match the rest of the API
+    return order

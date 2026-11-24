@@ -1,4 +1,5 @@
 """Tests for the API. They need the lab's postgres container running and loaded."""
+import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -56,3 +57,23 @@ def test_get_customer_not_found():
     response = client.get("/customers/999999")
     assert response.status_code == 404
     assert response.json() == {"detail": "Customer not found"}
+
+
+# The next two tests need the mongo service running and loaded.
+# CI has no MongoDB, so it skips them with: pytest -m "not mongo"
+@pytest.mark.mongo
+def test_get_order_from_mongo():
+    response = client.get("/orders/1")
+    assert response.status_code == 200
+    order = response.json()
+    assert order["id"] == 1
+    assert order["customer_id"] == 890
+    assert order["status"] == "delivered"
+    assert len(order["items"]) == 5  # the order lines live inside the order document
+
+
+@pytest.mark.mongo
+def test_get_order_not_found():
+    response = client.get("/orders/999999")
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Order not found"}
