@@ -172,6 +172,26 @@ services:
       retries: 12
     restart: "no"
 
+  # REST API over the postgres shop database (code in ./api)
+  api:
+    build: ./api
+    image: dataplatform/api:local
+    profiles: ["sql"]
+    environment:
+      POSTGRES_HOST: postgres # the service name on the compose network
+      POSTGRES_PORT: 5432 # Postgres' port inside the network, not the host port
+      POSTGRES_DB: shop
+      POSTGRES_USER: student
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run scripts/init-env.sh first}
+      MONGO_HOST: mongo # only used by /orders; start the mongo service for it
+      MONGO_STUDENT_PASSWORD: ${MONGO_STUDENT_PASSWORD:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${API_PORT:-8000}:8000"
+    restart: "no"
+
   mysql:
     image: mysql:9.7
     profiles: ["sql"]

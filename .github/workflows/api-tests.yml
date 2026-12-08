@@ -1,0 +1,64 @@
+# Runs the REST API tests on every push and pull request.
+name: API tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    # A throwaway PostgreSQL for this job only, same major version as docker-compose.yml.
+    services:
+      postgres:
+        image: postgres:18.6
+        env:
+          POSTGRES_USER: student
+          POSTGRES_PASSWORD: ci-test-password # test-only, never a real secret
+          POSTGRES_DB: shop
+        ports:
+          - 5432:5432
+        # Wait until Postgres accepts connections before the steps start.
+        options: >-
+          --health-cmd "pg_isready -U student -d shop"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+
+    # Settings for psql (PG*) and for the API (POSTGRES_*), shared by every step.
+    env:
+      PGHOST: localhost
+      PGPORT: "5432"
+      PGUSER: student
+      PGDATABASE: shop
+      PGPASSWORD: ci-test-password
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: "5432"
+      POSTGRES_PASSWORD: ci-test-password
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: api/requirements.txt
+
+      - name: Install API dependencies
+        run: pip install -r api/requirements.txt
+
+      - name: Generate the online-shop data (seeded, so always the same)
+        run: python scripts/make_sample_data.py data/shop
+
+      - name: Load the data into Postgres
+        run: |
+          psql -v ON_ERROR_STOP=1 -f scripts/sql/postgres_schema.sql
+          for t in customers products orders order_items; do
+            psql -v ON_ERROR_STOP=1 -c "\copy $t FROM 'data/shop/$t.csv' WITH (FORMAT csv, HEADER true)"
+          done
+
+      - name: Run the tests
+        working-directory: api
+        run: python -m pytest -v -m "not mongo" # this job has Postgres only, no MongoDB
